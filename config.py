@@ -1,9 +1,13 @@
+import os
+from dotenv import load_dotenv
 from flask_sqlalchemy import SQLAlchemy
 
+load_dotenv()
 
 class Config:
-    SQLALCHEMY_DATABASE_URI = "postgresql://postgres:12345@localhost:5432/findmybook"
+    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = True
+    SECRET_KEY = os.getenv("SECRET_KEY")
 
 
 db = SQLAlchemy()

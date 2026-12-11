@@ -3,6 +3,14 @@ from models.usuarios_model import Usuarios
 from sqlalchemy.exc import NoResultFound
 
 
+def buscar_por_email(email: str) -> Usuarios:
+    try:
+        user = db.session.execute(db.select(Usuarios).filter_by(email=email)).scalar_one()
+        return user
+    except NoResultFound:
+        return None
+
+
 def cadastrar(usuario: Usuarios):
 
     user = buscar_por_email(usuario.email)
@@ -12,12 +20,3 @@ def cadastrar(usuario: Usuarios):
         return usuario
     else:
         return None
-
-def buscar_por_email(email: str) -> Usuarios:
-
-    try:
-        user = db.session.execute(db.select(Usuarios).filter_by(email=email)).scalar_one()
-        return user
-    except NoResultFound:
-        return None
-
