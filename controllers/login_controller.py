@@ -1,56 +1,53 @@
-from contextlib import redirect_stderr
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-from repositories import user_DAO
-from models.usuarios_model import Usuarios
-from flask_login import login_user,logout_user
+from flask import Blueprint, request, jsonify
+from flask_login import login_user, logout_user, login_required, current_user
+from services import auth_service
 
-login_controller = Blueprint('login', __name__)
-@login_controller.route('/cadastrar', methods=['GET', 'POST'])
+login_controller = Blueprint('autenticacao', __name__)
+
+@login_controller.route('/cadastro', methods=['POST'])
 def cadastroUsuario():
-    if request.method == 'GET':
-        return render_template('cadastroUsuario.html')
+    dados = request.get_json(silent=True) or {}
+    # silent - parâmetro do método get jason, como está true, se o flask não conseguir interpretar o jason ele retorna None ao invés de um erro http#
 
-    nome = request.form.get('nome')
-    email = request.form.get('email')
-    senha = request.form.get('senha')
+    nome = dados.get('nome')
+    email = dados.get('email')
+    senha = dados.get('senha')
 
-    usuario = Usuarios(nome=nome, email=email, senha=senha)
+    if not nome or not email or not senha:
+        return jsonify(erro="Preencha todos os campos"), 400
 
-    usuario_cadastrado= user_DAO.cadastrar(usuario)
+    usuario, erro = auth_service.cadastrarUsuario(nome, email, senha)
 
-    if usuario_cadastrado is None:
-        flash("E-mail já cadastrado.")
-        return render_template('cadastroUsuario.html')
-    else:
-        login_user(usuario_cadastrado)
-        return redirect(url_for("livro.buscar"))
+    if erro:
+        return jsonify(erro=erro), 409
+    login_user(usuario)
+    return jsonify(usuario={"id":usuario.id, "nome": usuario.nome, "email": usuario.email}), 201
 
 
-@login_controller.route('/', methods=['GET', 'POST'])
+@login_controller.route('/login', methods=['POST'])
 def login():
+    dados = request.get_json(silent=True) or {}
 
-    if request.method == 'GET':
-        return render_template('login.html')
+    email = dados.get('email')
+    senha = dados.get('senha')
 
-    email = request.form.get('email')
-    senha = request.form.get('senha')
+    usuario, erro = auth_service.autenticar(email, senha)
 
-    usuario= user_DAO.buscar_por_email(email)
-    if usuario is None:
-        flash("Usuario não encontrado.")
-        return render_template('login.html')
-    else:
-        if usuario.senha == senha:
-            login_user(usuario)
-            return redirect(url_for("livro.buscar"))
-        else:
-            flash("Senha incorreta.")
-            return render_template('login.html')
+    if erro:
+        return jsonify(erro=erro), 401
+    login_user(usuario)
+    return  jsonify(usuario={"id": usuario.id, "nome": usuario.nome, "email": usuario.email})
 
 
 @login_controller.route('/logout', methods=['POST'])
+@login_required
 def logout():
-    if request.method == 'POST':
-        logout_user()
-        return redirect(url_for("login.login"))
+    logout_user()
+    return jsonify(mensagem="Sessão encerrada."), 200
+
+
+@login_controller.route('/eu', methods=['GET'])
+@login_required
+def eu():
+    return jsonify(usuario={"id": current_user.id, "nome": current_user.nome, "email": current_user.email})
